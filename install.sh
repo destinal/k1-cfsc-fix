@@ -209,15 +209,14 @@ clock_ok() { [ "$(date +%Y%m%d)" -ge "$BUILD_DATE" ] 2>/dev/null; }
 sync_clock() {
     clock_ok && return 0
     say "The clock says $(date); setting it from the network first (verified HTTPS needs it)."
+    # the Date header of a plain-HTTP answer (a redirect, not followed: it would need TLS, which
+    # needs the date); it only sets the clock, the downloads are still verified against the CAs
     d=$(py -c '
-import urllib.request
-r = urllib.request.Request("http://raw.githubusercontent.com/", method="HEAD")
-try:
-    h = urllib.request.urlopen(r, timeout=30).headers
-except urllib.error.HTTPError as e:
-    h = e.headers
-import email.utils, time
-print(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(email.utils.parsedate_to_datetime(h["Date"]).timestamp())))
+import http.client, email.utils, time
+c = http.client.HTTPConnection("raw.githubusercontent.com", 80, timeout=30)
+c.request("HEAD", "/")
+h = c.getresponse().getheader("Date")
+print(time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(email.utils.parsedate_to_datetime(h).timestamp())))
 ' 2>/dev/null)
     [ -n "$d" ] && date -u -s "$d" >/dev/null 2>&1
     clock_ok || die "the clock is wrong ($(date)) and could not be set; without the right date the downloads cannot be verified. Is the printer online? (On Ethernet alone this firmware has no DNS: join Wi-Fi first.)"
