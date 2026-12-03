@@ -56,7 +56,9 @@ sh install.sh uninstall    # back to the original slot (add --clear-overlay to e
 sh install.sh check        # only the checks
 ```
 
-(With the one-liner: `wget -qO- .../install.sh | sh -s status`, or `... | sh -s uninstall`.)
+(With the one-liner: `wget -qO- .../install.sh | sh -s status`, or `... | sh -s uninstall`. The
+installer fetches its files from the `main` branch; `--ref BRANCH` or `K1FIX_REF=BRANCH` chooses
+another branch or tag, together with that branch's `install.sh`.)
 
 ### What the installer does
 

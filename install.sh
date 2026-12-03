@@ -13,6 +13,8 @@
 #                                       start the original firmware slot again, remove our files
 #                                       (the overlay's contents stay, unless --clear-overlay)
 #   install.sh check                    only the checks of install; changes nothing
+#   --ref BRANCH|TAG                    fetch the payload from that branch or tag (default main,
+#                                       or $K1FIX_REF); e.g. ... | sh -s -- --ref installer
 #
 # What install does (README.md has the long version):
 #   1. Checks: the board, the firmware (its kernel must be one of the two tested builds,
@@ -35,8 +37,8 @@ set -u
 
 VERSION=0.1.0
 BUILD_DATE=20261202
-REF=${K1FIX_REF:-main}
-BASE=${K1FIX_BASE:-https://raw.githubusercontent.com/destinal/k1-cfsc-fix/$REF/payload}
+REF=${K1FIX_REF:-main}            # the branch or tag of github.com/destinal/k1-cfsc-fix to fetch the payload from
+
 DISK=/dev/mmcblk0
 STATE=/usr/data/k1-cfsc-fix
 TRIES=3
@@ -63,14 +65,21 @@ export PATH="/bin:/sbin:/usr/bin:/usr/sbin:/usr/apps/bin:/usr/apps/sbin:/usr/app
 export LD_LIBRARY_PATH="/lib:/lib32:/usr/lib:/usr/lib32:/usr/apps/lib:/usr/apps/lib32:/usr/apps/usr/lib:/usr/apps/usr/lib32"
 
 CMD=install; YES=; CLEAR=
+NEXT=
 for a in "$@"; do
+    if [ "$NEXT" = ref ]; then REF=$a; NEXT=; continue; fi
     case "$a" in
         install|status|uninstall|check) CMD=$a ;;
         -y|--yes) YES=1 ;;
         --clear-overlay) CLEAR=1 ;;
-        *) echo "usage: install.sh [install|status|uninstall|check] [-y] [--clear-overlay]" >&2; exit 2 ;;
+        --ref) NEXT=ref ;;
+        --ref=*) REF=${a#--ref=} ;;
+        *) echo "usage: install.sh [install|status|uninstall|check] [-y] [--clear-overlay] [--ref BRANCH|TAG]" >&2; exit 2 ;;
     esac
 done
+case "$REF" in ""|*[!A-Za-z0-9._/-]*) echo "install.sh: bad --ref '$REF'" >&2; exit 2 ;; esac
+# K1FIX_BASE (a folder) is for tests from a local copy; the payload's SHA-256 list is checked either way
+BASE=${K1FIX_BASE:-https://raw.githubusercontent.com/destinal/k1-cfsc-fix/$REF/payload}
 
 WORK=$STATE/work
 CHANGED=
