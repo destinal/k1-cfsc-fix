@@ -92,18 +92,25 @@ resets() {
     echo "${c:-0}"
 }
 
+carrier() { cat /sys/class/net/$IF/carrier 2>/dev/null; }
+
 watch() {
     seen=$(resets)
-    log "watching Klipper's starts (MAC $(cat /sys/class/net/$IF/address 2>/dev/null))"
+    had_link=                       # eth0 had a link since the last check: only then can
+                                    # Klipper's MCU power cycle have taken it away
+    log "watching Klipper's starts"
     while sleep 2; do
         keep_dns
+        [ "$(carrier)" = 1 ] && had_link=1
         now=$(resets)
         [ "$now" = "$seen" ] && continue
         # Klipper started (or its log was rotated): wait until its MCU resets are over
-        log "Klipper's start-up MCU reset seen"
         while sleep 20; do n2=$(resets); [ "$n2" = "$now" ] && break; now=$n2; done
         seen=$now
-        if [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ]; then log "link survived it"; else reinit; fi
+        if [ "$(carrier)" = 1 ]; then log "Klipper started; the link survived it"
+        elif [ -n "$had_link" ]; then log "Klipper started; the link has gone"; reinit
+        fi                          # no cable (or no eth0): nothing to bring back
+        had_link=
     done
 }
 

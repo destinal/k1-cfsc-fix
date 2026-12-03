@@ -235,11 +235,28 @@ On **V1.1.0.27.20260428**, with Creality's boot loader (no nocryboot):
   with Wi-Fi not joined.
 - **Uninstall** (run from the fixed slot): the next boot was the original slot, without the hook.
 
+**The real one-liner from GitHub** (installer branch, `--ref installer`), on fresh 20260703
+printers with nocryboot:
+- **Over Ethernet** (DNS added by hand for that run, clock set back to 2000): the installer set the
+  clock from the HTTP `Date` header, downloaded and checked its 8 files over verified HTTPS, and
+  installed. After a power cycle: hook, trial report, fixed MAC, recovery from the fault.
+- **Over Wi-Fi, as most owners will run it.** The emulated K1 Max cannot have Wi-Fi and Ethernet at
+  the same time yet, so Ethernet was absent here; the Ethernet runs above cover the fault.
+  - Joined to Wi-Fi, the one-liner installed: an old 1.3.x overlay was saved and cleared, and the
+    8 files were downloaded and checked.
+  - After a power cycle: the hook ran with both overlays, the trial report erased nocryboot's note,
+    and Wi-Fi came back by itself. Wi-Fi's MAC was the firmware's random `d0:31:10:...` one, and
+    the Ethernet driver got the About MAC unchanged (`fc:...`).
+- **The current MAC rule and watcher:**
+  - The same printer, switched to Ethernet with the fault: eth0 had the About MAC, and the fault
+    after a Klipper restart was repaired by itself.
+  - With no Ethernet at all, Klipper restarts no longer cause a pointless re-initialisation: the
+    watcher acts only if eth0 had a link before Klipper's MCU reset.
+
 Not exercised in these runs: keeping nocry's `S98nocryboot` across the first clear (none was
-there), and the HTTPS download path. That path was only checked piecewise: Python's verified
-HTTPS from the emulated printer to GitHub, and refusal of a self-signed certificate. The
-installer branch is not published yet, so all test installs read their files from a local folder
-on the printer (`K1FIX_BASE=/folder`), with the same SHA-256 checks.
+there). The earlier test installs above read their files from a local folder on the printer
+(`K1FIX_BASE=/folder`), with the same SHA-256 checks; the GitHub runs used the real download
+path.
 
 ## Risks
 
