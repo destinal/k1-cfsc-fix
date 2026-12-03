@@ -124,10 +124,17 @@ the hook off without uninstalling, create `/overlay/k1fix/disabled`.
 
 ### The Ethernet part (K1 Max)
 
-- **Fixed MAC.** `/usr/data/eth_macaddr.txt` if it exists (12 hex digits). Otherwise the About
-  screen's MAC (which Wi-Fi uses) with the locally administered bit set: the first byte FC becomes
-  FE (if that bit is already set, another bit is flipped). So it never changes, differs from
-  Wi-Fi's, and is no device's factory address. Reserve it in your router.
+- **Fixed MAC.**
+  - `/usr/data/eth_macaddr.txt` if it exists (12 hex digits).
+  - Otherwise **the printer's own MAC**, the one on the About screen, unchanged. On the CFS-C
+    firmware Wi-Fi does not use it: Wi-Fi takes `/usr/data/macaddr.txt`, a random `d0:31:10:...`
+    address the firmware made up and saved. On the 1.3.x firmware Wi-Fi did use it, so this is
+    probably the address your router already knows for the printer.
+  - Only if Wi-Fi uses it after all (wlan0's MAC or `macaddr.txt` is the same, e.g. because you
+    put it there yourself), eth0 gets its locally administered variant instead: first byte FC
+    becomes FE.
+
+  The MAC never changes, so reserve it in your router.
 - **After every Klipper start:** once Klipper's MCU power cycle is over, if the link has gone, the
   service re-initialises Ethernet:
   1. stops Creality's Ethernet monitor;
@@ -178,8 +185,10 @@ yet.**
 
 - **The fault.** The emulated board was wired so that `check_fw.py`'s PB28 power cycle wedges the
   PHY. This is a what-if: on the real board it is the likely cause, not a proven one.
-- **The identity MAC** was set to a made-up `FC:...` address, so the locally administered change
-  shows.
+- **The identity MAC** was set to a made-up `FC:...` address. The runs listed below used the
+  earlier MAC rule (always the locally administered variant, `fe:...`). The current rule (the
+  About MAC unchanged, `fc:...`, unless Wi-Fi uses it) was checked with the workaround script on
+  the printer and with all its cases under bash.
 - **No speed-ups:** no heating or printing was involved.
 
 On **V1.1.0.27.20260703**, with nocryboot 0.6 and Wi-Fi not joined (Ethernet only):
