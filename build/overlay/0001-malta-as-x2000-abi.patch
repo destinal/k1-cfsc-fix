@@ -1,0 +1,50 @@
+--- a/arch/mips/Kconfig	2026-12-02 16:46:19.315814084 -0700
++++ b/arch/mips/Kconfig	2026-12-02 16:46:41.721468310 -0700
+@@ -550,7 +550,6 @@
+ 	select COMMON_CLK
+ 	select CSRC_R4K
+ 	select DMA_MAYBE_COHERENT
+-	select GENERIC_ISA_DMA
+ 	select HAVE_PCSPKR_PLATFORM
+ 	select HAVE_PCI
+ 	select I8253
+@@ -559,7 +558,11 @@
+ 	select MIPS_BONITO64
+ 	select MIPS_CPU_SCACHE
+ 	select MIPS_GIC
+-	select MIPS_L1_CACHE_SHIFT_6
++	select MIPS_L1_CACHE_SHIFT_5
++	select WEAK_REORDERING_BEYOND_LLSC
++	select WEAK_ORDERING
++	select MMU_NOTIFIER
++	select SYS_SUPPORTS_SMP
+ 	select MIPS_MSC
+ 	select PCI_GT64XXX_PCI0
+ 	select SMP_UP if SMP
+@@ -1380,6 +1383,8 @@
+ 	select CPU_MIPSR2_IRQ_VI
+ 	select WEAK_ORDERING
+ 	select WEAK_REORDERING_BEYOND_LLSC
++	select WEAK_ORDERING
++	select MMU_NOTIFIER
+ 	select MIPS_ASID_BITS_VARIABLE
+ 	select MIPS_PGD_C0_CONTEXT
+ 	select MIPS_L1_CACHE_SHIFT_6
+@@ -1790,6 +1795,8 @@
+ 	select CPU_SUPPORTS_HUGEPAGES
+ 	select WEAK_ORDERING
+ 	select WEAK_REORDERING_BEYOND_LLSC
++	select WEAK_ORDERING
++	select MMU_NOTIFIER
+ 	help
+ 	  Netlogic Microsystems XLR/XLS processors.
+ 
+@@ -1801,6 +1808,8 @@
+ 	select CPU_SUPPORTS_HIGHMEM
+ 	select WEAK_ORDERING
+ 	select WEAK_REORDERING_BEYOND_LLSC
++	select WEAK_ORDERING
++	select MMU_NOTIFIER
+ 	select CPU_HAS_PREFETCH
+ 	select CPU_MIPSR2
+ 	select CPU_SUPPORTS_HUGEPAGES
