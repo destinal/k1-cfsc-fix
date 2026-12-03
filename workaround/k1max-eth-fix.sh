@@ -81,13 +81,13 @@ reinit() {
     log "$IF carrier now $(cat /sys/class/net/$IF/carrier 2>/dev/null), $(dmesg | grep -o 'PHY ID [0-9a-f]* at [0-9]*' | tail -1)"
 }
 
-resets() { grep -c "Resetting MCU" "$KLIPPY_LOG" 2>/dev/null || echo 0; }
+resets() { c=$(grep -c "Resetting MCU" "$KLIPPY_LOG" 2>/dev/null); echo "${c:-0}"; }   # grep -c prints 0 and fails when nothing matches
 
 case "$1" in
     now) reinit ;;
     mac) set_mac ;;
     watch)
-        [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ] && set_mac || reinit
+        if [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ]; then set_mac; else reinit; fi
         seen=$(resets)
         while sleep 2; do
             now=$(resets)
@@ -96,7 +96,7 @@ case "$1" in
             log "Klipper's start-up MCU reset seen in klippy.log"
             while sleep 20; do n2=$(resets); [ "$n2" = "$now" ] && break; now=$n2; done
             seen=$now
-            [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ] && log "link survived it" || reinit
+            if [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ]; then log "link survived it"; else reinit; fi
         done
         ;;
     *) sed -n '2,13p' "$0"; exit 1 ;;

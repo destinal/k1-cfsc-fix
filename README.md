@@ -249,8 +249,10 @@ Start `watch` after each boot, for example from another machine:
 ssh root@<printer-ip> 'nohup sh /usr/data/k1max-eth-fix.sh watch >/dev/null 2>&1 &'
 ```
 
-It logs to `/usr/data/printer_data/logs/eth-fix.log`. It was tested in the same emulator on
-20260703 (`now`, `watch` through a Klipper restart and a power cycle, and the MAC rule).
+It logs to `/usr/data/printer_data/logs/eth-fix.log`. It was tested in the same emulator: on
+20260703 (`now`, `watch` through a Klipper restart and a power cycle, `eth_macaddr.txt`, the MAC
+rule) and, in its current version, on 20260428 (`watch` from a dead link and through a Klipper
+restart, same MAC and lease).
 
 ## The bug, briefly
 
