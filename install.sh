@@ -84,6 +84,8 @@ die() {
 cleanup() {
     [ -n "${P9MNT_OURS:-}" ] && umount "$P9MNT" 2>/dev/null
     rm -rf "$WORK"
+    rmdir "$STATE" 2>/dev/null      # only if empty: a refused first run leaves nothing behind
+    return 0
 }
 sha() { sha256sum | cut -c1-64; }
 fresh() { sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; return 0; }
@@ -277,6 +279,9 @@ do_status() {
     if grep -q '^overlay / overlay ' /proc/mounts; then
         say "  this boot: the hook ran; overlay on / and $(grep -c '^overlay /usr/deplibs overlay ' /proc/mounts | sed 's/1/on \/usr\/deplibs/;s/0/NOT on \/usr\/deplibs/')"
         sed 's/^/    /' /overlay/k1fix/last-boot 2>/dev/null
+    elif [ -n "$(stock_name "$(kernel_sha "$(kdev $ACT)")")" ]; then
+        say "  this boot: the original firmware slot is running, without the hook (after an uninstall or a"
+        say "  firmware update; run the installer again to switch to the fix)"
     else say "  this boot: no overlay (the hook did not run, or found something wrong: dmesg | grep k1-cfsc-fix)"; fi
     [ -e /sys/class/net/eth0 ] && say "  eth0: MAC $(cat /sys/class/net/eth0/address), link $(cat /sys/class/net/eth0/carrier 2>/dev/null)"
     [ -f $STATE/eth.log ] && { say "  Ethernet service, last lines:"; tail -3 $STATE/eth.log | sed 's/^/    /'; }
@@ -316,9 +321,10 @@ do_install() {
         say "  - start slot $F at the next power-on"
         say ""
         say "WARNING: this printer's boot loader is Creality's, which has no way back from a firmware"
-        say "slot that does not start. If the rebuilt kernel did not start, the printer would stay"
-        say "dark until it is put into USB boot mode (the BOOT button on the mainboard) and repaired"
-        say "from a computer with nocry. Recommended first: nocryboot and nocry-rescue, nocry's boot"
+        say "slot that does not start. If the rebuilt kernel did not start, the printer would restart"
+        say "over and over (or stay dark) until it is put into USB boot mode (the BOOT button on the"
+        say "mainboard) and repaired from a computer with nocry. Recommended first: nocryboot and"
+        say "nocry-rescue, nocry's boot"
         say "loader with a start counter and a rescue system on the printer:"
         say "    https://github.com/destinal/nocry  (README: \"Rescue system on the printer\")"
         say "With it, this installer puts the new slot on trial and the printer returns to the"
@@ -332,6 +338,8 @@ do_install() {
     p9_mount || true
     if [ ! -f $STATE/overlay-cleared ] && [ ! -f "$P9MNT/k1fix/cleared-once" ]; then
         if [ -n "$P9MNT_OURS" ]; then
+            # nocry's own boot-success reporter (nocry slots --try) is kept across the clear
+            [ -f $P9MNT/upper/etc/init.d/S98nocryboot ] && cp -p $P9MNT/upper/etc/init.d/S98nocryboot "$WORK/S98nocryboot"
             if [ -n "$(ls -A $P9MNT 2>/dev/null | grep -v '^lost+found$')" ]; then
                 b=$STATE/rootfs_data-before-k1-cfsc-fix-$(date +%Y%m%d-%H%M%S).tar.gz
                 say "Saving rootfs_data's old contents to $b ..."
@@ -346,6 +354,10 @@ do_install() {
         mke2fs -F -q -t ext4 -L rootfs_data "$(dev 9)" > "$WORK/err" 2>&1 || die "formatting rootfs_data failed: $(tail -1 "$WORK/err")"
         p9_mount || die "rootfs_data does not mount after formatting"
         mkdir -p $P9MNT/k1fix $P9MNT/upper $P9MNT/work
+        if [ -f "$WORK/S98nocryboot" ]; then
+            mkdir -p $P9MNT/upper/etc/init.d && cp -p "$WORK/S98nocryboot" $P9MNT/upper/etc/init.d/S98nocryboot &&
+                say "  kept nocry's upper/etc/init.d/S98nocryboot"
+        fi
         date > $P9MNT/k1fix/cleared-once; date > $STATE/overlay-cleared
     fi
     [ -n "$P9MNT" ] && grep -q " $P9MNT ext4 " /proc/mounts || die "rootfs_data is not mounted"
@@ -431,12 +443,8 @@ do_uninstall() {
 '
         sector_text "$(dev 1)" 0 "$rec" || die "could not write the ota record"
     fi
-    if [ "$ACT" != "$F" ]; then
-        put "$WORK/stock.bin" "$(kdev $F)" || die "the original kernel did not read back in slot $F"
-    else
-        say "(slot $F is running now; its kernel is replaced by the original at the next uninstall run"
-        say " after the power cycle, or left: slot $S starts either way)"
-    fi
+    # slot F's kernel partition is not in use even while slot F runs (the kernel is in memory)
+    put "$WORK/stock.bin" "$(kdev $F)" || die "the original kernel did not read back in slot $F (slot $S starts either way)"
     if p9_mount; then
         rm -rf $P9MNT/k1fix/overlay.ko $P9MNT/k1fix/installed $P9MNT/k1fix/last-boot
         g=$P9MNT/deplibs/upper/apps/module_driver/soc_mac_driver.sh
