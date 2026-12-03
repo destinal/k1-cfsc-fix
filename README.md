@@ -93,7 +93,7 @@ yet.** The emulated K1 Max:
 
 Its identity MAC was set to a made-up `FC:...` address, so the locally administered change shows.
 
-SEEN with the current `k1max-eth-fix.sh`, on 20260703 with the fault on:
+SEEN on 20260703 with the fault on (the version before two small fixes to `watch`, see below):
 
 - At boot: link up at about 15 s, then down at about 31 s, right after Klipper's MCU reset.
 - **`now`:** link up again within 3 s. `eth0` got the fixed MAC (`fe:...`) and a DHCP lease on it.
@@ -106,8 +106,14 @@ SEEN with the current `k1max-eth-fix.sh`, on 20260703 with the fault on:
 - **The MAC rule:** checked under the printer's own shell for an `FC...` MAC (gives `FE...`) and an
   `E6...` MAC (bit already set, gives `E2...`).
 
-On 20260428 (an earlier version of the script, same re-init sequence): `now` recovered, and `watch`
-recovered by itself after the fault.
+SEEN with the current version, on 20260428 with the fault on:
+- `watch`, started with the link already dead, re-initialised at once and set the fixed MAC
+  (`fe:...`).
+- A Klipper restart killed the link again; `watch` brought it back by itself, with the same MAC
+  and the same DHCP lease.
+
+The two fixes: `watch` no longer re-initialises when only restarting Creality's monitor returned
+an error, and it counts Klipper's MCU resets right when `klippy.log` has none yet.
 
 An earlier version set the MAC after rebinding while Creality's monitor had already brought `eth0`
 up again. The kernel refused that (`Device or resource busy`) and the MAC stayed random. The current
