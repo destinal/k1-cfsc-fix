@@ -240,13 +240,19 @@ printers with nocryboot:
 - **Over Ethernet** (DNS added by hand for that run, clock set back to 2000): the installer set the
   clock from the HTTP `Date` header, downloaded and checked its 8 files over verified HTTPS, and
   installed. After a power cycle: hook, trial report, fixed MAC, recovery from the fault.
-- **Over Wi-Fi, as most owners will run it.** The emulated K1 Max cannot have Wi-Fi and Ethernet at
-  the same time yet, so Ethernet was absent here; the Ethernet runs above cover the fault.
+- **Over Wi-Fi, as most owners will run it** (first run: Wi-Fi only, no Ethernet).
   - Joined to Wi-Fi, the one-liner installed: an old 1.3.x overlay was saved and cleared, and the
     8 files were downloaded and checked.
   - After a power cycle: the hook ran with both overlays, the trial report erased nocryboot's note,
     and Wi-Fi came back by itself. Wi-Fi's MAC was the firmware's random `d0:31:10:...` one, and
     the Ethernet driver got the About MAC unchanged (`fc:...`).
+- **Ethernet with the fault and Wi-Fi joined, both at once** (the reported setup; the `main`
+  one-liners exactly as written here and in nocry's README, over Wi-Fi):
+  - Before the fix: Ethernet came up, the fault killed it at Klipper's start, Wi-Fi stayed up.
+  - nocry's one-liner installed nocryboot and the rescue system; this one-liner then installed.
+  - After a power cycle: the hook ran and reported success; eth0 had the About MAC and wlan0 kept
+    its own; the fault took eth0 down and the watcher brought it back while Wi-Fi stayed up; both
+    interfaces had addresses and DNS. The same again after a Klipper restart.
 - **The current MAC rule and watcher:**
   - The same printer, switched to Ethernet with the fault: eth0 had the About MAC, and the fault
     after a Klipper restart was repaired by itself.
