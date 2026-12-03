@@ -9,9 +9,11 @@
 #   sh /usr/data/k1max-eth-fix.sh mac     only give eth0 its fixed MAC (link goes down and up)
 #
 # The MAC: the one in /usr/data/eth_macaddr.txt if you put one there (12 hex digits, colons
-# allowed, like /usr/data/macaddr.txt); otherwise the printer's own MAC - the About screen's, which
-# Wi-Fi uses - with the "locally administered" bit set (first byte FC -> FE): fixed, different from
-# Wi-Fi's, and never another device's factory address.
+# allowed); otherwise the printer's own MAC - the About screen's - unchanged. On this firmware
+# Wi-Fi does not use it (Wi-Fi takes /usr/data/macaddr.txt, a random d0:31:10:.. address); on
+# 1.3.x Wi-Fi did, so it is the address your router may already know. Only if Wi-Fi uses it after
+# all (wlan0's MAC or macaddr.txt is the same) does eth0 get its "locally administered" variant
+# (first byte FC -> FE).
 #
 # Never unbind the driver while eth0 is up: its remove path frees the MDIO bus before it closes
 # the interface (a crash that leaves every `ip` command hanging). This script takes eth0 down first.
@@ -26,16 +28,22 @@ KLIPPY_LOG=/usr/data/printer_data/logs/klippy.log
 
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; }
 
+hex12() { tr 'A-F' 'a-f' | sed 's/[^0-9a-f]//g'; }
 fixed_mac() {
-    want=$(head -n 1 /usr/data/eth_macaddr.txt 2>/dev/null | tr 'A-F' 'a-f' | sed 's/[^0-9a-f]//g')
+    want=$(head -n 1 /usr/data/eth_macaddr.txt 2>/dev/null | hex12)
     if [ ${#want} -eq 12 ]; then
-        echo "${want:0:2}:${want:2:2}:${want:4:2}:${want:6:2}:${want:8:2}:${want:10:2}"; return
+        echo "${want:0:2}:${want:2:2}:${want:4:2}:${want:6:2}:${want:8:2}:${want:10:2}"; return 0
     fi
-    own=$(get_sn_mac.sh mac 2>/dev/null | tr 'A-F' 'a-f' | sed 's/[^0-9a-f]//g')
-    [ ${#own} -eq 12 ] || return 1
-    first=$(printf '%02x' $(( 0x${own:0:2} | 2 )))
-    # already locally administered (so the same as Wi-Fi's): flip another bit to stay different
-    [ "$first" = "${own:0:2}" ] && first=$(printf '%02x' $(( 0x$first ^ 4 )))
+    own=$(get_sn_mac.sh mac 2>/dev/null | hex12)
+    [ ${#own} -eq 12 ] && [ "$own" != 000000000000 ] || return 1
+    wifi=$(cat /sys/class/net/wlan0/address 2>/dev/null | hex12)
+    wtxt=$(head -n 1 /usr/data/macaddr.txt 2>/dev/null | hex12)
+    first=${own:0:2}
+    if [ $(( 0x$first & 1 )) = 1 ] || [ "$own" = "$wifi" ] || [ "$own" = "$wtxt" ]; then
+        # not usable as it is (multicast, or Wi-Fi uses it): the locally administered variant
+        first=$(printf '%02x' $(( 0x$first & 0xfe | 2 )))
+        [ "$first" = "${own:0:2}" ] && first=$(printf '%02x' $(( 0x$first ^ 4 )))
+    fi
     echo "$first:${own:2:2}:${own:4:2}:${own:6:2}:${own:8:2}:${own:10:2}"
 }
 
@@ -99,5 +107,5 @@ case "$1" in
             if [ "$(cat /sys/class/net/$IF/carrier 2>/dev/null)" = 1 ]; then log "link survived it"; else reinit; fi
         done
         ;;
-    *) sed -n '2,13p' "$0"; exit 1 ;;
+    *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

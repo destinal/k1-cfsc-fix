@@ -28,8 +28,9 @@ Unbinding and rebinding the driver does.
   are identical in 20260428 and 20260703.
 - **The random MAC.** The Ethernet driver only takes a fixed MAC as a load parameter
   (`mac_hwaddr=`), and Creality's loader script never passes one. Without it, `eth0` gets a new
-  random MAC at every boot, so DHCP reservations don't stick. The MAC on the About screen is the
-  Wi-Fi's.
+  random MAC at every boot, so DHCP reservations don't stick. The MAC on the About screen is not
+  used by anything on this firmware: Wi-Fi uses a random `d0:31:10:...` address the firmware saved
+  in `/usr/data/macaddr.txt`. On the 1.3.x firmware, Wi-Fi used the About MAC.
 - **Never unbind while eth0 is up.** The driver frees its MDIO bus before it closes the interface.
   Unbinding while `eth0` is up uses freed memory: the kernel can oops, and every `ip` command then
   hangs. The script always takes `eth0` down first.
@@ -59,12 +60,14 @@ sh /usr/data/k1max-eth-fix.sh mac                                 # only give et
 ### The fixed MAC
 
 - If `/usr/data/eth_macaddr.txt` exists, its first line is used: 12 hex digits, colons allowed.
-- Otherwise the script uses the printer's own MAC (the About screen's, from `get_sn_mac.sh mac`)
-  with the "locally administered" bit set: the first byte FC becomes FE. This address never changes,
-  differs from the Wi-Fi's, and can't be another device's factory address. Reserve it in your
-  router's DHCP settings.
-- If the printer's MAC already has that bit set, another bit of the first byte is flipped instead,
-  so the result still differs from the Wi-Fi's.
+- Otherwise the script uses **the printer's own MAC**, the About screen's (`get_sn_mac.sh mac`),
+  unchanged. On this firmware Wi-Fi doesn't use it (see above). On 1.3.x Wi-Fi did, so it is
+  probably the address your router already knows for the printer. It never changes; reserve it in
+  your router's DHCP settings.
+- Only if Wi-Fi uses it after all does eth0 get its "locally administered" variant instead: the
+  first byte FC becomes FE (if that bit is already set, another bit is flipped). "After all" means
+  wlan0's MAC or `/usr/data/macaddr.txt` is the same, for example because you put it there
+  yourself.
 
 ### Starting `watch` after each boot
 
@@ -103,8 +106,12 @@ SEEN on 20260703 with the fault on (the version before two small fixes to `watch
   link dead, re-initialised it, and got the fixed MAC and the same lease as before the power cycle.
 - **`eth_macaddr.txt`:** an address in it wins, and `mac` sets it. Removing the file and running
   `mac` again restores the default fixed MAC.
-- **The MAC rule:** checked under the printer's own shell for an `FC...` MAC (gives `FE...`) and an
-  `E6...` MAC (bit already set, gives `E2...`).
+- **The MAC rule:** these runs used the earlier rule, which always took the locally administered
+  variant (`fe:...`). The current rule was SEEN on 20260703, with Wi-Fi's `macaddr.txt` holding
+  `d0:31:10:...`:
+  - `mac` gave eth0 the About MAC unchanged (`fc:...`);
+  - with that MAC written into `macaddr.txt`, it gave the variant (`fe:...`);
+  - with `macaddr.txt` put back, it was `fc:...` again, with the link up.
 
 SEEN with the current version, on 20260428 with the fault on:
 - `watch`, started with the link already dead, re-initialised at once and set the fixed MAC
