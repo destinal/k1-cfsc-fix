@@ -21,6 +21,11 @@ case "$1" in
         for i in $dns; do echo "nameserver $i # eth0" >> $t; done
         cat $t > $RC
         rm -f $t
+        # ntpd (started before eth0 had DNS) may have given up on its server names: with the
+        # clock still unset, start it again now that names resolve (-g lets it step the clock)
+        if [ "$(date +%Y)" -lt 2025 ] && [ -x /etc/appetc/init.d/S49ntp ]; then
+            (sleep 2; /etc/appetc/init.d/S49ntp restart) </dev/null >/dev/null 2>&1 &
+        fi
         ;;
     deconfig)
         rm -f /tmp/k1fix-eth-dns
