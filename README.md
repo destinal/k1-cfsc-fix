@@ -204,11 +204,31 @@ On **V1.1.0.27.20260703**, with nocryboot 0.6 and Wi-Fi not joined (Ethernet onl
   (`nocryboot:failed=B`). Installing again from there worked.
 - **nocry's own reporter:** `S98nocryboot` placed in `/overlay/upper/etc/init.d` also ran and
   reported success with the overlay up.
-- **A Creality update** through the firmware's own update path, and **uninstall**: see the
-  results in the hand-back notes.
+- **A Creality update afterwards:** the 20260703 package was put through the firmware's own
+  update path (`/usr/data/upgrade/state`, `upgbox`, at boot, from the fixed slot). It wrote the
+  original slot and switched to it; the printer came up on plain stock firmware, with nothing
+  broken. Running the installer again put the fix back.
+- **Uninstall:** back on the original slot, both kernels stock again, no trace of the hook at the
+  next boot. The overlay's contents and the backup were kept.
 
-On **V1.1.0.27.20260428**, without nocryboot: see the hand-back notes. The same tests were planned
-there: refusal of an untested build, warning, install, hooked boot, fault recovery, uninstall.
+On **V1.1.0.27.20260428**, with Creality's boot loader (no nocryboot):
+
+- **Refusal:** with the untested build 20251225 in the slot, the installer refused, and every
+  partition was byte-identical afterwards.
+- **Install:** the warning about the missing safety net, the backup and clearing of an old 1.3.x
+  overlay, the copy of slot A into slot B, and the rebuilt kernel.
+- **Boot:** Creality's own loader started the rebuilt kernel, the hook ran (overlay on `/` and on
+  `/usr/deplibs`), and the old 1.3.x mod was gone.
+- **Ethernet:** fixed MAC `fe:...` (wlan0's differs). The fault wedged the PHY at Klipper's start
+  and the service brought it back by itself, with the same lease. DNS and network time worked
+  with Wi-Fi not joined.
+- **Uninstall** (run from the fixed slot): the next boot was the original slot, without the hook.
+
+Not exercised in these runs: keeping nocry's `S98nocryboot` across the first clear (none was
+there), and the HTTPS download path. That path was only checked piecewise: Python's verified
+HTTPS from the emulated printer to GitHub, and refusal of a self-signed certificate. The
+installer branch is not published yet, so all test installs read their files from a local folder
+on the printer (`K1FIX_BASE=/folder`), with the same SHA-256 checks.
 
 ## Risks
 
